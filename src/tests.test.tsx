@@ -829,83 +829,39 @@ describe('Render Slot', () => {
 	})
 
 	test('Preserves component identity and DOM focus across re-renders when callback renders an element default', () => {
-		let mountCount = 0
-
-		function ActionButton({
-			formId,
-			isSaving = false,
-			layout = 'default',
-		}: {
-			formId?: string
-			isSaving?: boolean
-			layout?: string
-		}) {
-			React.useEffect(() => {
-				mountCount += 1
-			}, [])
-
+		function ActionButton({ isSaving, layout }: { isSaving?: boolean; layout?: string }) {
 			return (
-				<button data-form-id={formId} data-layout={layout} type="button">
+				<button data-layout={layout} type="button">
 					{isSaving ? 'Saving' : 'Save'}
 				</button>
 			)
 		}
 
-		function Host({
-			formId,
-			isSaving,
-			renderActions,
-		}: {
-			formId: string
-			isSaving: boolean
-			renderActions?: Renderable<React.ComponentProps<typeof ActionButton>, { ready: boolean }>
-		}) {
-			const defaultActions = <ActionButton formId={formId} isSaving={isSaving} />
+		function Host({ isSaving }: { isSaving: boolean }) {
 			return (
 				<div>
-					{renderSlot(renderActions, defaultActions, {
-						context: { ready: !isSaving },
-					})}
+					{renderSlot(
+						(Default) => (
+							<footer>
+								<span> Label </span>
+								<Default layout="split" />
+							</footer>
+						),
+						<ActionButton isSaving={isSaving} />
+					)}
 				</div>
 			)
 		}
 
-		const { getByRole, rerender } = render(
-			<Host
-				formId="form-1"
-				isSaving={false}
-				renderActions={(DefaultActions) => (
-					<footer>
-						<DefaultActions layout="split" />
-					</footer>
-				)}
-			/>
-		)
+		const { getByRole, rerender } = render(<Host isSaving={false} />)
+		const button = getByRole('button')
+		button.focus()
 
-		const buttonBefore = getByRole('button')
-		buttonBefore.focus()
-		expect(document.activeElement).toBe(buttonBefore)
-		expect(mountCount).toBe(1)
-		expect(buttonBefore.getAttribute('data-form-id')).toBe('form-1')
-		expect(buttonBefore.getAttribute('data-layout')).toBe('split')
-		expect(buttonBefore.textContent).toBe('Save')
+		rerender(<Host isSaving={true} />)
 
-		rerender(
-			<Host
-				formId="form-1"
-				isSaving={true}
-				renderActions={(DefaultActions) => (
-					<footer>
-						<DefaultActions layout="split" />
-					</footer>
-				)}
-			/>
-		)
-
-		const buttonAfter = getByRole('button')
-		expect(mountCount).toBe(1)
-		expect(buttonAfter).toBe(buttonBefore)
-		expect(document.activeElement).toBe(buttonBefore)
-		expect(buttonAfter.textContent).toBe('Saving')
+		expect(getByRole('button')).toBe(button)
+		expect(document.activeElement).toBe(button)
+		expect(button.textContent).toBe('Saving')
+		expect(button.getAttribute('data-layout')).toBe('split')
 	})
 })

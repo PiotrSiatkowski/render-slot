@@ -264,14 +264,17 @@ function renderSlotWithObject<
 
 		// If a function is passed, render it with the default part.
 		if (isFunction(slot)) {
-			return slot(
-				isFunction(defaultPart)
-					? defaultPart
-					: isValidElement(defaultPart)
-						? (props) => cloneElement(defaultPart, props as P)
-						: () => null,
-				contextPart ?? ({} as C)
-			)
+			const slotCtx = contextPart ?? ({} as C)
+
+			if (isValidElement<P>(defaultPart)) {
+				const Default = (props: P) => cloneElement(defaultPart, props)
+				const rawNode = slot(Default, slotCtx)
+
+				return resolveDefault(rawNode, Default, defaultPart)
+			}
+
+			const fallback = isFunction(defaultPart) ? defaultPart : () => null
+			return slot(fallback, slotCtx)
 		}
 
 		// Handle additional options.
@@ -336,6 +339,33 @@ function renderSlotWithObject<
 
 function isObject(obj: any): obj is object {
 	return isPlainObject(obj)
+}
+
+function resolveDefault<P extends object>(
+	node: ReactNode,
+	defaultType: ComponentType<P>,
+	defaultPart: ReactElement<P>
+): ReactNode {
+	if (Array.isArray(node)) {
+		const nextItems = node.map((item) => resolveDefault(item, defaultType, defaultPart))
+		const isChanged = nextItems.some((item, idx) => item !== node[idx])
+
+		return isChanged ? nextItems : node
+	}
+
+	if (isValidElement(node) === false) return node
+
+	const baseProps = node.props as P & { children?: ReactNode }
+	const childNode = resolveDefault(baseProps.children, defaultType, defaultPart)
+	const isChanged = childNode !== baseProps.children
+	const nextProps = isChanged ? { ...baseProps, children: childNode } : baseProps
+
+	if (node.type === defaultType) {
+		const fullProps = node.key != null ? { ...nextProps, key: node.key } : nextProps
+		return cloneElement(defaultPart, fullProps)
+	}
+
+	return isChanged ? cloneElement(node, nextProps) : node
 }
 
 function isSlotConfig(value: unknown, allowedKeys: string[]): boolean {

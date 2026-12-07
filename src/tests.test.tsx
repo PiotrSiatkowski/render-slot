@@ -827,4 +827,38 @@ describe('Render Slot', () => {
 			consoleError.mockRestore()
 		}
 	})
+
+	test('Preserves component identity and DOM focus across re-renders when callback renders an element default', () => {
+		function ActionButton({ isSaving, layout }: { isSaving?: boolean; layout?: string }) {
+			return (
+				<button data-layout={layout} type="button">
+					{isSaving ? 'Saving' : 'Save'}
+				</button>
+			)
+		}
+
+		function Host({ isSaving }: { isSaving: boolean }) {
+			const defaultButton = <ActionButton isSaving={isSaving} />
+			const renderActions = (Default: React.ComponentType<{ layout?: string }>) => (
+				<footer>
+					<span> Label </span>
+					<Default layout="split" />
+				</footer>
+			)
+
+			return <div>{renderSlot(renderActions, defaultButton)}</div>
+		}
+
+		const { getByRole, rerender } = render(<Host isSaving={false} />)
+
+		const buttonEl = getByRole('button')
+		buttonEl.focus()
+
+		rerender(<Host isSaving={true} />)
+
+		expect(getByRole('button')).toBe(buttonEl)
+		expect(document.activeElement).toBe(buttonEl)
+		expect(buttonEl.textContent).toBe('Saving')
+		expect(buttonEl.getAttribute('data-layout')).toBe('split')
+	})
 })

@@ -827,4 +827,85 @@ describe('Render Slot', () => {
 			consoleError.mockRestore()
 		}
 	})
+
+	test('Preserves component identity and DOM focus across re-renders when callback renders an element default', () => {
+		let mountCount = 0
+
+		function ActionButton({
+			formId,
+			isSaving = false,
+			layout = 'default',
+		}: {
+			formId?: string
+			isSaving?: boolean
+			layout?: string
+		}) {
+			React.useEffect(() => {
+				mountCount += 1
+			}, [])
+
+			return (
+				<button data-form-id={formId} data-layout={layout} type="button">
+					{isSaving ? 'Saving' : 'Save'}
+				</button>
+			)
+		}
+
+		function Host({
+			formId,
+			isSaving,
+			renderActions,
+		}: {
+			formId: string
+			isSaving: boolean
+			renderActions?: Renderable<React.ComponentProps<typeof ActionButton>, { ready: boolean }>
+		}) {
+			const defaultActions = <ActionButton formId={formId} isSaving={isSaving} />
+			return (
+				<div>
+					{renderSlot(renderActions, defaultActions, {
+						context: { ready: !isSaving },
+					})}
+				</div>
+			)
+		}
+
+		const { getByRole, rerender } = render(
+			<Host
+				formId="form-1"
+				isSaving={false}
+				renderActions={(DefaultActions) => (
+					<footer>
+						<DefaultActions layout="split" />
+					</footer>
+				)}
+			/>
+		)
+
+		const buttonBefore = getByRole('button')
+		buttonBefore.focus()
+		expect(document.activeElement).toBe(buttonBefore)
+		expect(mountCount).toBe(1)
+		expect(buttonBefore.getAttribute('data-form-id')).toBe('form-1')
+		expect(buttonBefore.getAttribute('data-layout')).toBe('split')
+		expect(buttonBefore.textContent).toBe('Save')
+
+		rerender(
+			<Host
+				formId="form-1"
+				isSaving={true}
+				renderActions={(DefaultActions) => (
+					<footer>
+						<DefaultActions layout="split" />
+					</footer>
+				)}
+			/>
+		)
+
+		const buttonAfter = getByRole('button')
+		expect(mountCount).toBe(1)
+		expect(buttonAfter).toBe(buttonBefore)
+		expect(document.activeElement).toBe(buttonBefore)
+		expect(buttonAfter.textContent).toBe('Saving')
+	})
 })

@@ -347,21 +347,25 @@ function resolveDefault<P extends object>(
 	defaultPart: ReactElement<P>
 ): ReactNode {
 	if (Array.isArray(node)) {
-		return node.map((item) => resolveDefault(item, defaultType, defaultPart))
+		const nextItems = node.map((item) => resolveDefault(item, defaultType, defaultPart))
+		const isChanged = nextItems.some((item, idx) => item !== node[idx])
+
+		return isChanged ? nextItems : node
 	}
 
 	if (isValidElement(node) === false) return node
 
 	const baseProps = node.props as P & { children?: ReactNode }
 	const childNode = resolveDefault(baseProps.children, defaultType, defaultPart)
-	const nextProps = baseProps.children ? { ...baseProps, children: childNode } : baseProps
+	const isChanged = childNode !== baseProps.children
+	const nextProps = isChanged ? { ...baseProps, children: childNode } : baseProps
 
 	if (node.type === defaultType) {
 		const fullProps = node.key != null ? { ...nextProps, key: node.key } : nextProps
 		return cloneElement(defaultPart, fullProps)
 	}
 
-	return cloneElement(node, nextProps)
+	return isChanged ? cloneElement(node, nextProps) : node
 }
 
 function isSlotConfig(value: unknown, allowedKeys: string[]): boolean {

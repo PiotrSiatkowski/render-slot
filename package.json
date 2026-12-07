@@ -1,6 +1,6 @@
 {
 	"name": "render-slot",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"description": "A type-safe React render-slot pattern for composable defaults, overrides, wrappers, gateways, and SSR.",
 	"author": "Piotr Siatkowski <p.siatkowski@gmail.com>",
 	"license": "MIT",

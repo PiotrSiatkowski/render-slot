@@ -838,30 +838,27 @@ describe('Render Slot', () => {
 		}
 
 		function Host({ isSaving }: { isSaving: boolean }) {
-			return (
-				<div>
-					{renderSlot(
-						(Default) => (
-							<footer>
-								<span> Label </span>
-								<Default layout="split" />
-							</footer>
-						),
-						<ActionButton isSaving={isSaving} />
-					)}
-				</div>
+			const defaultButton = <ActionButton isSaving={isSaving} />
+			const renderActions = (Default: React.ComponentType<{ layout?: string }>) => (
+				<footer>
+					<span> Label </span>
+					<Default layout="split" />
+				</footer>
 			)
+
+			return <div>{renderSlot(renderActions, defaultButton)}</div>
 		}
 
 		const { getByRole, rerender } = render(<Host isSaving={false} />)
-		const button = getByRole('button')
-		button.focus()
+
+		const buttonEl = getByRole('button')
+		buttonEl.focus()
 
 		rerender(<Host isSaving={true} />)
 
-		expect(getByRole('button')).toBe(button)
-		expect(document.activeElement).toBe(button)
-		expect(button.textContent).toBe('Saving')
-		expect(button.getAttribute('data-layout')).toBe('split')
+		expect(getByRole('button')).toBe(buttonEl)
+		expect(document.activeElement).toBe(buttonEl)
+		expect(buttonEl.textContent).toBe('Saving')
+		expect(buttonEl.getAttribute('data-layout')).toBe('split')
 	})
 })

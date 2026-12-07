@@ -7,10 +7,8 @@ import {
 	ReactNode,
 	ReactPortal,
 	cloneElement,
-	createContext,
 	createElement,
 	isValidElement,
-	useContext,
 } from 'react'
 
 import type { Renderable } from './Renderable'
@@ -238,10 +236,6 @@ export function renderSlot(...args: any[]): ReactNode {
 const REACT_PORTAL_TYPE = Symbol.for('react.portal')
 const isPortal = (x: unknown): x is ReactPortal => !!x && (x as any).$$typeof === REACT_PORTAL_TYPE
 
-const DefaultContext = createContext<ReactElement<any> | null>(null)
-const DefaultElement: ComponentType<any> = (props) =>
-	cloneElement(useContext(DefaultContext)!, props)
-
 function renderSlotWithObject<
 	D extends DefaultLike<any>,
 	P extends object = PropsOfDefault<D>,
@@ -270,14 +264,17 @@ function renderSlotWithObject<
 
 		// If a function is passed, render it with the default part.
 		if (isFunction(slot)) {
-			return slot(
-				isFunction(defaultPart)
-					? defaultPart
-					: isValidElement(defaultPart)
-						? DefaultElement
-						: () => null,
-				contextPart ?? ({} as C)
-			)
+			const slotCtx = contextPart ?? ({} as C)
+
+			if (isValidElement<P>(defaultPart)) {
+				const Default = (props: P) => cloneElement(defaultPart, props)
+				const rawNode = slot(Default, slotCtx)
+
+				return resolveDefault(rawNode, Default, defaultPart)
+			}
+
+			const fallback = isFunction(defaultPart) ? defaultPart : () => null
+			return slot(fallback, slotCtx)
 		}
 
 		// Handle additional options.
@@ -316,11 +313,12 @@ function renderSlotWithObject<
 		}
 
 		// Don't wrap portals.
-		const wrapped = isPortal(content) || !wrapperPart ? content : wrapperPart(content, index)
+		if (isPortal(content)) {
+			return content
+		}
 
-		return isFunction(slot) && isValidElement(defaultPart)
-			? createElement(DefaultContext.Provider, { value: defaultPart }, wrapped)
-			: wrapped
+		// Wrap everything if needed.
+		return wrapperPart ? wrapperPart(content, index) : content
 	}
 
 	if (Array.isArray(bespokePart)) {
@@ -341,6 +339,29 @@ function renderSlotWithObject<
 
 function isObject(obj: any): obj is object {
 	return isPlainObject(obj)
+}
+
+function resolveDefault<P extends object>(
+	node: ReactNode,
+	defaultType: ComponentType<P>,
+	defaultPart: ReactElement<P>
+): ReactNode {
+	if (Array.isArray(node)) {
+		return node.map((item) => resolveDefault(item, defaultType, defaultPart))
+	}
+
+	if (isValidElement(node) === false) return node
+
+	const baseProps = node.props as P & { children?: ReactNode }
+	const childNode = resolveDefault(baseProps.children, defaultType, defaultPart)
+	const nextProps = baseProps.children ? { ...baseProps, children: childNode } : baseProps
+
+	if (node.type === defaultType) {
+		const fullProps = node.key != null ? { ...nextProps, key: node.key } : nextProps
+		return cloneElement(defaultPart, fullProps)
+	}
+
+	return cloneElement(node, nextProps)
 }
 
 function isSlotConfig(value: unknown, allowedKeys: string[]): boolean {
